@@ -18,6 +18,9 @@ namespace Latios.Kinemation.Authoring
         /// </summary>
         public BindingMode bindingMode = BindingMode.BakeTime;
 
+        [Tooltip("Optimized skeletons only. Local bounds must cover all meshes and poses. Leave size at zero for automatic per-bone bounds.")]
+        public Bounds fixedBounds;
+
         //public List<Transform> customIncludeBones;
         //public List<Transform> exportInForcedOptimizedHierarchy;
 

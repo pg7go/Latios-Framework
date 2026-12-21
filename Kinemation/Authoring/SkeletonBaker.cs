@@ -103,6 +103,14 @@ namespace Latios.Kinemation.Authoring
             }
             else
             {
+                if (settings != null && settings.fixedBounds.size != Vector3.zero)
+                {
+                    AddComponent(entity, new FixedSkeletonBounds
+                    {
+                        localBounds = new Psyshock.Aabb(settings.fixedBounds.min, settings.fixedBounds.max)
+                    });
+                }
+
                 AddComponent(entity, new PendingSkeletonBindingPathsBlob
                 {
                     blobHandle = this.RequestCreateBlobAsset(authoring, GetName())

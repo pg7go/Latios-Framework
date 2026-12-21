@@ -385,6 +385,7 @@ namespace Latios.Kinemation.Systems
         [BurstCompile]
         partial struct OptimizedBoneBoundsJob : IJobChunk, IInjectable
         {
+            [ReadOnly, Inject] ComponentTypeHandle<FixedSkeletonBounds>          fixedBoundsHandle;
             [ReadOnly, Inject] BufferTypeHandle<OptimizedBoneBounds>             boneBoundsHandle;
             [ReadOnly, Inject] BufferTypeHandle<OptimizedBoneTransform>          boneTransformHandle;
             [ReadOnly, Inject] ComponentTypeHandle<OptimizedSkeletonState>       stateHandle;
@@ -395,6 +396,13 @@ namespace Latios.Kinemation.Systems
 
             public unsafe void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
             {
+                if (chunk.Has(ref fixedBoundsHandle))
+                {
+                    if (chunk.DidChange(ref fixedBoundsHandle, lastSystemVersion) || worldTransformHandle.DidChange(in chunk, lastSystemVersion))
+                        UpdateFixedBounds(in chunk);
+                    return;
+                }
+
                 bool needsUpdate  = chunk.DidChange(ref boneBoundsHandle, lastSystemVersion);
                 needsUpdate      |= chunk.DidChange(ref boneTransformHandle, lastSystemVersion);
                 needsUpdate      |= worldTransformHandle.DidChange(in chunk, lastSystemVersion);
@@ -413,6 +421,23 @@ namespace Latios.Kinemation.Systems
                     var position                = worldTransforms[i].position;
                     skeletonBounds[i].minOffset = newBounds.min - position;
                     skeletonBounds[i].maxOffset = newBounds.max - position;
+                }
+            }
+
+            void UpdateFixedBounds(in ArchetypeChunk chunk)
+            {
+                var bounds     = chunk.GetNativeArray(ref fixedBoundsHandle);
+                var transforms = worldTransformHandle.Resolve(in chunk);
+                var offsets    = chunk.GetNativeArray(ref skeletonBoundsHandle);
+                for (int i = 0; i < chunk.Count; i++)
+                {
+                    var transform = transforms[i];
+                    var worldAabb = Physics.TransformAabb(transform, bounds[i].localBounds);
+                    offsets[i]    = new SkeletonWorldBoundsOffsetsFromPosition
+                    {
+                        minOffset = worldAabb.min - transform.position,
+                        maxOffset = worldAabb.max - transform.position
+                    };
                 }
             }
 

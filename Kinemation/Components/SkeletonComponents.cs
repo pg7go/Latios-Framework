@@ -22,6 +22,16 @@ namespace Latios.Kinemation
     public struct SkeletonRootTag : IComponentData { }
 
     /// <summary>
+    /// Optional local-space culling bounds for an optimized skeleton. Must contain
+    /// every pose and all bound meshes, including transitions and procedural motion.
+    /// Omit this component to compute bounds from the bones.
+    /// </summary>
+    public struct FixedSkeletonBounds : IComponentData
+    {
+        public Psyshock.Aabb localBounds;
+    }
+
+    /// <summary>
     /// A reference to the skeleton entity used by an exposed bone or socket
     /// Usage: Typically Read Only (Add/Write for procedural skeletons)
     /// This component is used internally to point mesh bindings to the skeleton
