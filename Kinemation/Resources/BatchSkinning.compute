@@ -4,6 +4,9 @@
 
 #ifdef THREAD_GROUP_512
 #define THREAD_GROUP_SIZE 512
+#elif defined(SHADER_API_D3D11) || defined(SHADER_API_D3D12)
+// Keep the 1024-vertex weight layout. Each group processes four strips.
+#define THREAD_GROUP_SIZE 256
 #else
 #define THREAD_GROUP_SIZE 1024
 #endif
