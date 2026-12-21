@@ -54,6 +54,15 @@ namespace Latios.Kinemation.Authoring
 #endif
             }
 
+            if (settings != null && skinnedMeshesToBind.Length > 0 && (settings.autoFixedBounds || settings.fixedBounds.size != Vector3.zero))
+            {
+                AddComponent(entity, new SkeletonBoundsRequest
+                {
+                    manual = settings.fixedBounds.size != Vector3.zero,
+                    bounds = new Psyshock.Aabb(settings.fixedBounds.min, settings.fixedBounds.max)
+                });
+            }
+
             AddComponent<SkeletonRootTag>(entity);
 
             // For extra safety, always add the history components
@@ -103,14 +112,6 @@ namespace Latios.Kinemation.Authoring
             }
             else
             {
-                if (settings != null && settings.fixedBounds.size != Vector3.zero)
-                {
-                    AddComponent(entity, new FixedSkeletonBounds
-                    {
-                        localBounds = new Psyshock.Aabb(settings.fixedBounds.min, settings.fixedBounds.max)
-                    });
-                }
-
                 AddComponent(entity, new PendingSkeletonBindingPathsBlob
                 {
                     blobHandle = this.RequestCreateBlobAsset(authoring, GetName())

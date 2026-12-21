@@ -22,7 +22,7 @@ namespace Latios.Kinemation
     public struct SkeletonRootTag : IComponentData { }
 
     /// <summary>
-    /// Optional local-space culling bounds for an optimized skeleton. Must contain
+    /// Optional local-space culling bounds for a skeleton. Must contain
     /// every pose and all bound meshes, including transitions and procedural motion.
     /// Omit this component to compute bounds from the bones.
     /// </summary>

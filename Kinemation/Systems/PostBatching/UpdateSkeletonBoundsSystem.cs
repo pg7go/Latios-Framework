@@ -20,6 +20,7 @@ namespace Latios.Kinemation.Systems
     {
         EntityQuery m_exposedSkeletonsQuery;
         EntityQuery m_exposedBonesQuery;
+        EntityQuery m_fixedExposedQuery;
         EntityQuery m_optimizedSkeletonsQuery;
 
         public void OnCreate(ref SystemState state)
@@ -27,7 +28,10 @@ namespace Latios.Kinemation.Systems
             this.OnCreateForLatios(ref state);
 
             m_exposedSkeletonsQuery = state.Fluent().With<SkeletonWorldBoundsOffsetsFromPosition>(false).With<ExposedSkeletonCullingIndex>(true)
-                                      .WithWorldTransformReadOnly().Build();
+                                      .Without<FixedSkeletonBounds>().WithWorldTransformReadOnly().Build();
+
+            m_fixedExposedQuery = state.Fluent().With<SkeletonWorldBoundsOffsetsFromPosition>(false).With<ExposedSkeletonCullingIndex, FixedSkeletonBounds>(true)
+                                  .WithWorldTransformReadOnly().Build();
 
             m_exposedBonesQuery = state.Fluent().With<BoneBounds>(true).With<BoneWorldBounds>(false).WithWorldTransformReadOnly().Build();
 
@@ -92,10 +96,10 @@ namespace Latios.Kinemation.Systems
                 }.Schedule(ulongCount.GetUnsafePtrWithoutChecks(), 1, exposedJh);
             }
 
-            var optimizedJh = new OptimizedBoneBoundsJob
-            {
-                lastSystemVersion = lastSystemVersion
-            }.Inject(api).ScheduleParallel(m_optimizedSkeletonsQuery, inputJh);
+            var boundsJob = new OptimizedBoneBoundsJob { lastSystemVersion = lastSystemVersion }.Inject(api);
+            var optimizedJh = boundsJob.ScheduleParallel(m_optimizedSkeletonsQuery, inputJh);
+            if (!m_fixedExposedQuery.IsEmptyIgnoreFilter)
+                optimizedJh = boundsJob.ScheduleParallel(m_fixedExposedQuery, optimizedJh);
 
             if (hasExposed)
             {

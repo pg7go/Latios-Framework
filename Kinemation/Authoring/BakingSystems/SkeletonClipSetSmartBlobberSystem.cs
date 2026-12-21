@@ -8,6 +8,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Entities.Exposed;
 using Unity.Entities.LowLevel.Unsafe;
+using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Jobs;
@@ -184,6 +185,14 @@ namespace Latios.Kinemation.Authoring
                 i++;
             }
 
+            var settings = baker.GetComponent<SkeletonSettingsAuthoring>(animator);
+            if (clips.Length > 0 && settings != null && settings.autoFixedBounds && settings.fixedBounds.size == Vector3.zero &&
+                baker.GetComponentInChildren<SkinnedMeshRenderer>(animator) != null)
+            {
+                baker.AddComponent(blobBakingEntity, new BoundsClipOwner { skeleton = baker.GetEntity(animator, TransformUsageFlags.None) });
+                baker.AddBuffer<SampledBoneRange>(blobBakingEntity);
+            }
+
             baker.DependsOn(animator.avatar);
             baker.AddComponent(blobBakingEntity, new ShadowHierarchyRequest
             {
@@ -263,10 +272,10 @@ namespace Latios.Kinemation.Authoring.Systems
 
             var shadowToBaseTransformsMap = new NativeHashMap<UnityObjectRef<GameObject>, NativeArray<TransformQvvs> >(128, WorldUpdateAllocator);
 
-            foreach ((var parentIndices, var sampledBoneTransforms, var clipsToBake, var shadowRef) in
+            foreach ((var parentIndices, var sampledBoneTransforms, var clipsToBake, var shadowRef, var entity) in
                      SystemAPI.Query<DynamicBuffer<SkeletonClipSetBoneParentIndex>, DynamicBuffer<SampledBoneTransform>, DynamicBuffer<SkeletonClipToBake>,
                                      RefRO<ShadowHierarchyReference> >()
-                     .WithOptions(EntityQueryOptions.IncludePrefab | EntityQueryOptions.IncludeDisabledEntities))
+                     .WithOptions(EntityQueryOptions.IncludePrefab | EntityQueryOptions.IncludeDisabledEntities).WithEntityAccess())
             {
                 var shadow         = shadowRef.ValueRO.shadowHierarchyRoot.Value;
                 var taa            = FetchParentsAndTransformAccessArray(parentIndices, shadow);
@@ -280,6 +289,20 @@ namespace Latios.Kinemation.Authoring.Systems
                     clip.boneTransformStart = startAndCount.x;
                     clip.boneTransformCount = startAndCount.y;
                     RestoreBaseTransforms(taa, baseTransforms);
+                }
+
+                if (SystemAPI.HasBuffer<SampledBoneRange>(entity))
+                {
+                    var ranges = SystemAPI.GetBuffer<SampledBoneRange>(entity);
+                    ranges.ResizeUninitialized(parentIndices.Length);
+                    new CaptureBoneRangesJob
+                    {
+                        ranges = ranges.AsNativeArray(),
+                        parents = parentIndices.Reinterpret<int>().AsNativeArray(),
+                        rest = baseTransforms,
+                        samples = sampledBoneTransforms.Reinterpret<TransformQvvs>().AsNativeArray(),
+                        clips = clipsToBake.AsNativeArray()
+                    }.Run();
                 }
 
                 taa.Dispose();
